@@ -37,6 +37,7 @@ Github: https://github.com/sprkem/FS25_MoistureSystem
 Changelog:
 
 2.0.0.12 [WIP]:
+- Add a public API to exempt bales from rotting. Used by The Contractor mod.
 
 2.0.0.11:
 - Fix a change in the spec name for the Kinlaig bulk halls, which broke moisture tracing when using it.
