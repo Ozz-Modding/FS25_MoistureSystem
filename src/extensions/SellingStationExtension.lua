@@ -11,7 +11,9 @@ function SellingStationExtension:addFillLevelFromTool(superFunc, farmId, deltaFi
             if extraAttributes == nil then
                 extraAttributes = {}
             end
-            extraAttributes.priceScale = priceScale
+            if type(extraAttributes) == "table" then
+                extraAttributes.priceScale = priceScale
+            end
         end
 
         if dryingCharge and dryingCharge > 0 and not self:getSkipSell(farmId, fillTypeIndex) then
@@ -48,7 +50,8 @@ function SellingStationExtension:getQualityMultiplierForSale(fillTypeIndex, fill
     local ms = g_currentMission.MoistureSystem
     local info = nil
 
-    if fillInfo ~= nil and fillInfo.sourceUniqueId ~= nil then
+    -- Other mods (e.g. Hire A Worker) sometimes pass a number here instead of a table
+    if type(fillInfo) == "table" and fillInfo.sourceUniqueId ~= nil then
         info = ms:getObjectInfo(fillInfo.sourceUniqueId, fillTypeIndex)
     end
 

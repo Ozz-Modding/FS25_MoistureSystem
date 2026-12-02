@@ -36,8 +36,10 @@ Github: https://github.com/sprkem/FS25_MoistureSystem
 
 Changelog:
 
-2.0.0.12 [WIP]:
+2.0.0.12:
 - Add a public API to exempt bales from rotting. Used by The Contractor mod.
+- Fix Weather Control temperatures not applying after loading a save or for joined multiplayer players.
+- Fix a Lua error when selling crops harvested with the Hire A Worker mod.
 
 2.0.0.11:
 - Fix a change in the spec name for the Kinlaig bulk halls, which broke moisture tracing when using it.
@@ -144,6 +146,14 @@ Hinweis: Der Mod ist nicht kompatibel mit folgenden Mods: NonStopCrop, Realistic
 
 Änderungsprotokoll:
 
+2.0.0.12:
+- Öffentliche Schnittstelle hinzugefügt, um Ballen vom Verrotten auszunehmen. Wird vom Mod The Contractor verwendet.
+- Behebt, dass die Temperaturen der Wettersteuerung nach dem Laden eines Spielstands oder für beigetretene Multiplayer-Spieler nicht angewendet wurden.
+- Behebt einen Lua-Fehler beim Verkauf von Ernte, die mit dem Mod Hire A Worker eingefahren wurde.
+
+2.0.0.11:
+- Behebt eine Änderung des Spezialisierungsnamens der Kinlaig-Schüttguthallen, die die Feuchtigkeitsverfolgung bei deren Nutzung unterbrach.
+
 2.0.0.10:
 - Behebt einen Lua-Fehler beim Entladen über eine Förderschnecke oder ein Förderband in ein Silo.
 - Behebt ein Einfrieren des Spiels, wenn ein Hagelschauer ohne festgelegte Hagelstärke begann – meist bei Winterhagel auf Karten, die im Winter keinen Hagel haben.
@@ -241,6 +251,14 @@ Github: https://github.com/sprkem/FS25_MoistureSystem
 Remarque : Le mod n'est pas compatible avec les mods suivants : NonStopCrop, RealisticWeather
 
 Journal des modifications :
+
+2.0.0.12 :
+- Ajout d'une API publique permettant d'exempter des balles du pourrissement. Utilisée par le mod The Contractor.
+- Correction des températures du contrôle météo qui ne s'appliquaient pas après le chargement d'une sauvegarde ou pour les joueurs ayant rejoint une partie multijoueur.
+- Correction d'une erreur Lua lors de la vente de récoltes moissonnées avec le mod Hire A Worker.
+
+2.0.0.11 :
+- Correction d'un changement du nom de spécialisation des halles de stockage en vrac de Kinlaig, qui empêchait le suivi de l'humidité lors de leur utilisation.
 
 2.0.0.10 :
 - Correction d'une erreur Lua lors du déchargement dans un silo via une vis sans fin ou un convoyeur.
@@ -350,6 +368,7 @@ Journal des modifications :
         <sourceFile filename="src/WitheringSystem.lua"/>
         <sourceFile filename="src/events/InitialClientStateEvent.lua"/>
         <sourceFile filename="src/events/MoistureSettingsEvent.lua"/>
+        <sourceFile filename="src/events/WeatherScenarioEvent.lua"/>
         <sourceFile filename="src/events/MoistureUpdateEvent.lua"/>
         <sourceFile filename="src/events/PilePropertyRequestEvent.lua"/>
         <sourceFile filename="src/events/PilePropertyResponseEvent.lua"/>

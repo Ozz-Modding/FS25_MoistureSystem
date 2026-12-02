@@ -172,13 +172,26 @@ function WeatherProfileSystem:onStartMission()
     -- injectMissingWeatherObjects) so all peers arrive at the same indices.
     wps:injectMissingWeatherObjects()
 
+    -- Temperature runs on EVERY peer: each peer's Weather:update computes its own temperature
+    -- from its own TemperatureUpdater, fed by its own WeatherObject:activate. Hooking the host
+    -- only left joined players on the map's native temperatures (HUD and forecast) all session.
+    -- The per-spell roll is deterministic (synced seed + instance.startDay), so no extra sync.
+    WeatherProfileSystem.installTemperatureHook()
+    g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, WeatherProfileSystem.onPeriodChanged, wps)
+
     if g_currentMission:getIsServer() then
-        g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, WeatherProfileSystem.onPeriodChanged, wps)
         wps:installWeatherOverrides()
         wps.historyCollector:install()
-        wps:applyTemperatureToVariations(g_currentMission.environment.weather)
         wps:purgeInjectedFromForecastIfOff()
     end
+
+    wps:applyTemperatureToVariations(g_currentMission.environment.weather)
+    -- The savegame's current spell was activated during Weather:loadFromXMLFile, long before
+    -- this hook existed, so it is running on the map's own temperatures. Left alone, it keeps
+    -- them until the next weather change, and then TemperatureUpdater only crawls toward ours
+    -- at 1°C per game hour -- on a cold map that was ~15 game hours below the profile's range,
+    -- long enough for snow to settle in a UK-West December (Kinlaig report). Apply it now.
+    wps:applyCurrentSpellTemperature()
 end
 
 -- Weather Control OFF must leave the map's own weather alone (issue #100). The clones still have
@@ -420,7 +433,9 @@ end
 -- bound (relative to TEMP_JITTER_FRACTION) gets pinned there on a large fraction of days
 -- regardless of width -- re-run the simulation mentioned on TEMP_RANGE_BY_TYPE before
 -- narrowing any center's margin.
-function WeatherProfileSystem:getDailyTemperatureRange(weatherType, tempMin, tempMax)
+-- `day` is the spell's start day (instance.startDay), so a peer that applies the spell later --
+-- a client joining mid-spell, or a reload -- rolls the same value the host rolled at activation.
+function WeatherProfileSystem:getDailyTemperatureRange(weatherType, tempMin, tempMax, day)
     if tempMin == nil or tempMax == nil then return tempMin, tempMax end
     local range = tempMax - tempMin
     if range <= 0 then return tempMin, tempMax end
@@ -429,7 +444,7 @@ function WeatherProfileSystem:getDailyTemperatureRange(weatherType, tempMin, tem
     local anchorTemp = tempMin + r.center * range
 
     local seed = self:getTempSeed()
-    local day = g_currentMission.environment.currentMonotonicDay
+    day = day or g_currentMission.environment.currentMonotonicDay
     local n = (day * 16 + (weatherType or 0)) * 3
     -- Irwin-Hall(3): sum of three independent draws is bell-shaped (mass concentrated near the
     -- middle) rather than flat like a single draw, so most days land near the anchor and only a
@@ -453,24 +468,75 @@ function WeatherProfileSystem:installWeatherOverrides()
             end
         end
     )
+end
+
+-- Remember a variation's map-authored temperatures before we first overwrite them, so a client
+-- can put them back when Weather Control is switched off (the host reloads its weather objects
+-- from the map XML instead -- clients can't, see applyWeatherOverride).
+local function rememberOriginalTemperature(variation)
+    if variation.msOrigMinTemperature == nil then
+        variation.msOrigMinTemperature = variation.minTemperature
+        variation.msOrigMaxTemperature = variation.maxTemperature
+    end
+end
+
+local function restoreOriginalTemperature(variation)
+    if variation.msOrigMinTemperature ~= nil then
+        variation.minTemperature = variation.msOrigMinTemperature
+        variation.maxTemperature = variation.msOrigMaxTemperature
+    end
+end
+
+-- Profile min/max for a spell of `weatherObject` described by `instance`, or nil when Weather
+-- Control is off or the month has no temperatures.
+function WeatherProfileSystem:getSpellTemperature(weatherObject, instance)
+    if not g_currentMission.MoistureSystem.settings.overrideWeather then return nil end
+    local month = MoistureSystem.periodToMonth(g_currentMission.environment.currentPeriod)
+    local temps = self:getTemperatureForMonth(month)
+    if temps.tempMin == nil or temps.tempMax == nil then return nil end
+    return self:getDailyTemperatureRange(weatherObject.weatherType, temps.tempMin, temps.tempMax, instance.startDay)
+end
+
+-- Installed on every peer (see onStartMission). Guarded so it can't stack.
+function WeatherProfileSystem.installTemperatureHook()
+    if WeatherProfileSystem.temperatureHookInstalled then return end
+    WeatherProfileSystem.temperatureHookInstalled = true
 
     WeatherObject.activate = Utils.overwrittenFunction(
         WeatherObject.activate,
-        function(self, superFunc, instance, changeDuration)
-            if instance and instance.startDay and g_currentMission.MoistureSystem.settings.overrideWeather then
-                local month = MoistureSystem.periodToMonth(g_currentMission.environment.currentPeriod)
-                local temps = g_currentMission.WeatherProfileSystem:getTemperatureForMonth(month)
-                local variation = self.variations and self.variations[instance.variationIndex]
-                if temps and variation then
-                    local dayMin, dayMax = g_currentMission.WeatherProfileSystem:getDailyTemperatureRange(
-                        self.weatherType, temps.tempMin, temps.tempMax)
-                    if dayMin ~= nil then variation.minTemperature = dayMin end
-                    if dayMax ~= nil then variation.maxTemperature = dayMax end
+        function(self, superFunc, instance, changeDuration, isSavegameInit)
+            local wps = g_currentMission and g_currentMission.WeatherProfileSystem
+            local variation = instance and self.variations and self.variations[instance.variationIndex]
+            if wps and variation and instance.startDay then
+                local dayMin, dayMax = wps:getSpellTemperature(self, instance)
+                if dayMin ~= nil then
+                    rememberOriginalTemperature(variation)
+                    variation.minTemperature = dayMin
+                    variation.maxTemperature = dayMax
+                elseif not g_currentMission.MoistureSystem.settings.overrideWeather then
+                    restoreOriginalTemperature(variation)
                 end
             end
-            superFunc(self, instance, changeDuration)
+            superFunc(self, instance, changeDuration, isSavegameInit)
         end
     )
+end
+
+-- Snap the temperature of the spell that is running right now to the profile, with no blend.
+function WeatherProfileSystem:applyCurrentSpellTemperature()
+    local weather = g_currentMission.environment and g_currentMission.environment.weather
+    local instance = weather and weather.forecastItems and weather.forecastItems[1]
+    if not instance or not instance.startDay then return end
+    local obj = weather:getWeatherObjectByIndex(instance.season, instance.objectIndex)
+    local variation = obj and obj.variations and obj.variations[instance.variationIndex]
+    if not variation then return end
+
+    local dayMin, dayMax = self:getSpellTemperature(obj, instance)
+    if dayMin == nil then return end
+    rememberOriginalTemperature(variation)
+    variation.minTemperature = dayMin
+    variation.maxTemperature = dayMax
+    weather.temperatureUpdater:setTargetValues(dayMin, dayMax, true)
 end
 
 -- Write profile temperatures onto every variation of every weather object, per season.
@@ -502,6 +568,7 @@ function WeatherProfileSystem:applyTemperatureToVariations(weather)
                 for _, obj in ipairs(objects) do
                     local dayMin, dayMax = self:getTypicalTemperatureRange(obj.weatherType, temps.tempMin, temps.tempMax)
                     for _, variation in ipairs(obj.variations or {}) do
+                        rememberOriginalTemperature(variation)
                         if dayMin ~= nil then variation.minTemperature = dayMin end
                         if dayMax ~= nil then variation.maxTemperature = dayMax end
                     end
@@ -690,7 +757,13 @@ function WeatherProfileSystem:removeInjectedFromPool(weather)
 end
 
 function WeatherProfileSystem:onPeriodChanged()
-    if not g_currentMission:getIsServer() then return end
+    if not g_currentMission:getIsServer() then
+        -- Clients only keep their forecast temperatures current. A January scenario switch
+        -- arrives separately via WeatherScenarioEvent, which re-stamps again.
+        self:applyTemperatureToVariations(g_currentMission.environment.weather)
+        return
+    end
+    local previousActive, previousNext = self.activeScenarioId, self.nextYearScenarioId
     local month = MoistureSystem.periodToMonth(g_currentMission.environment.currentPeriod)
 
     -- Archive the just-completed agricultural year at the start of March (the FS25 year
@@ -720,6 +793,24 @@ function WeatherProfileSystem:onPeriodChanged()
     local weather = g_currentMission.environment.weather
     weather:rebuild()
     self:applyTemperatureToVariations(weather)
+
+    if self.activeScenarioId ~= previousActive or self.nextYearScenarioId ~= previousNext then
+        self:broadcastScenario()
+    end
+end
+
+-- Clients need the active scenario for their own temperatures (see installTemperatureHook).
+function WeatherProfileSystem:broadcastScenario()
+    if g_server ~= nil and WeatherScenarioEvent ~= nil then
+        g_server:broadcastEvent(WeatherScenarioEvent.new(self.activeScenarioId, self.nextYearScenarioId))
+    end
+end
+
+-- Client side of WeatherScenarioEvent.
+function WeatherProfileSystem:setScenarioFromServer(activeId, nextId)
+    self.activeScenarioId = activeId
+    self.nextYearScenarioId = nextId
+    self:applyTemperatureToVariations(g_currentMission.environment.weather)
 end
 
 function WeatherProfileSystem:selectScenarioForProfile(profileId)
@@ -889,9 +980,27 @@ end
 -- network event. Rebuilds the weather pool in the appropriate direction and resets the
 -- current forecast so the change takes effect immediately.
 function WeatherProfileSystem:applyWeatherOverride(enabled)
-    if not g_currentMission:getIsServer() then return end
     local weather = g_currentMission.environment.weather
     if not weather then return end
+
+    if not g_currentMission:getIsServer() then
+        -- Clients only own their temperatures. They can't reload weather objects from the map
+        -- XML like the host does (that drops the injected clones and breaks index sync), so they
+        -- put back the map temperatures they remembered before overwriting them.
+        if enabled then
+            self:applyTemperatureToVariations(weather)
+            self:applyCurrentSpellTemperature()
+        else
+            for _, objects in pairs(weather.weatherObjects) do
+                for _, obj in ipairs(objects) do
+                    for _, variation in ipairs(obj.variations or {}) do
+                        restoreOriginalTemperature(variation)
+                    end
+                end
+            end
+        end
+        return
+    end
 
     if enabled then
         self:injectMissingWeatherObjects()
@@ -1140,12 +1249,25 @@ end
 function WeatherProfileSystem:writeClientState(streamId)
     streamWriteString(streamId, self.activeScenarioId or "normal")
     streamWriteString(streamId, self.nextYearScenarioId or "")
+    -- The client's own missionInfo (savegameIndex) differs from the host's, so a locally
+    -- derived seed would roll different daily temperatures. Send the host's.
+    streamWriteInt32(streamId, self:getTempSeed())
 end
 
 function WeatherProfileSystem:readClientState(streamId)
     self.activeScenarioId = streamReadString(streamId)
     local nextId = streamReadString(streamId)
     self.nextYearScenarioId = nextId ~= "" and nextId or nil
+    self.tempSeed = streamReadInt32(streamId)
+
+    -- Settings and scenario have only just arrived; redo what onStartMission may have done
+    -- with defaults (it can run before or after this event on a joining client).
+    local weather = g_currentMission.environment and g_currentMission.environment.weather
+    if weather and weather.weatherObjects then
+        WeatherProfileSystem.installTemperatureHook()
+        self:applyTemperatureToVariations(weather)
+        self:applyCurrentSpellTemperature()
+    end
 end
 
 -- Console commands
@@ -1187,6 +1309,10 @@ function WeatherProfileSystem:consoleCommandSetScenario(scenarioId)
     for _, s in ipairs(profile.scenarios) do
         if s.id == scenarioId then
             self.activeScenarioId = scenarioId
+            if g_currentMission:getIsServer() then
+                self:applyTemperatureToVariations(g_currentMission.environment.weather)
+                self:broadcastScenario()
+            end
             return string.format("Scenario set to: %s", scenarioId)
         end
     end
