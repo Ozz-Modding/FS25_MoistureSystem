@@ -29,6 +29,39 @@ BaleRottingSystem.FAST_ROT_THRESHOLD = 140 * 60 * 1000   -- 140 minutes
 
 BaleRottingSystem.DECAY_RATE = 0.375                    -- Decay rate when dry (20min exposure / 53min = 0.375)
 
+-- Bales other mods keep out of rotting, by the registering mod's key:
+-- { [key] = function(bale) -> true if exempt }. On the class, so it
+-- outlives a mission reload; keyed, so registering again every loadMap
+-- replaces rather than piles up.
+BaleRottingSystem.exemptions = {}
+
+---
+-- PUBLIC API: keep some bales out of rotting (e.g. FS25_TheContractor's job
+-- bales, whose volume a job's delivery is measured against). The check is
+-- called on the server once a second for every bale out in the rain, so keep
+-- it cheap. An exempt bale's tracking is dropped; once the check says false
+-- again the bale starts afresh. Pass nil as the check to remove it.
+-- @param key: Unique key for the caller (its mod name)
+-- @param isExempt: function(bale) returning true to exempt the bale, or nil
+---
+function BaleRottingSystem.registerExemption(key, isExempt)
+    BaleRottingSystem.exemptions[key] = isExempt
+end
+
+---
+-- Whether any registered exemption covers the bale
+-- @param bale: Bale object
+-- @return Boolean - true if exempt
+---
+function BaleRottingSystem.isBaleExempt(bale)
+    for _, isExempt in pairs(BaleRottingSystem.exemptions) do
+        if isExempt(bale) then
+            return true
+        end
+    end
+    return false
+end
+
 ---
 -- Create new BaleRottingSystem instance
 -- @return BaleRottingSystem instance
@@ -211,6 +244,14 @@ function BaleRottingSystem:update(dt)
         end
     end
 
+    -- Bales another mod has exempted since they were tracked stop here
+    for uniqueId, item in pairs(balesToProcess) do
+        if BaleRottingSystem.isBaleExempt(item) then
+            self.baleRainExposureTimes[uniqueId] = nil
+            balesToProcess[uniqueId] = nil
+        end
+    end
+
     -- Process each bale
     for uniqueId, item in pairs(balesToProcess) do
         local x, _, z = getWorldTranslation(item.nodeId)
@@ -319,6 +360,10 @@ function BaleRottingSystem:isBaleRottable(item)
     end
 
     if item.wrappingState ~= 0 then
+        return false
+    end
+
+    if BaleRottingSystem.isBaleExempt(item) then
         return false
     end
 
