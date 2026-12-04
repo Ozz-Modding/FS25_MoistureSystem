@@ -405,9 +405,9 @@ FocusManager.setGui = Utils.appendedFunction(FocusManager.setGui, function(_, gu
         for _, control in pairs(MoistureSettings.CONTROLS) do
             if not control.focusId or not FocusManager.currentFocusData.idToElementMapping[control.focusId] then
                 if not FocusManager:loadElementFromCustomValues(control, nil, nil, false, false) then
-                    print(
+                    print(string.format(
                         "Could not register control %s with the focus manager. Selecting the control might be bugged",
-                        control.id or control.name or control.focusId)
+                        tostring(control.id or control.name or control.focusId)))
                 end
             end
         end

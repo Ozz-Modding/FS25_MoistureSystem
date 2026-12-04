@@ -43,7 +43,14 @@ function DryingToggleEvent:run(connection)
 
     if g_currentMission:getIsServer() then
         if self.newState == nil then
-            -- Toggle request from a client
+            -- Toggle request from a client. Drying changes the owner's grain and bills the
+            -- owner, so only the owning farm may toggle it (the tab only lists own placeables;
+            -- this enforces the same thing server-side).
+            if placeable.getOwnerFarmId == nil then return end
+            local senderFarmId = g_currentMission:getFarmId(connection)
+            if senderFarmId == nil or senderFarmId ~= placeable:getOwnerFarmId() then
+                return
+            end
             dryingSystem:toggleDrying(placeable)
             local isNowDrying = dryingSystem:isDrying(placeable.uniqueId)
             g_server:broadcastEvent(DryingToggleEvent.new(self.objectId, isNowDrying))

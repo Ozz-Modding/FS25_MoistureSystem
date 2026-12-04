@@ -79,6 +79,16 @@ function BaleRottingSystem.new()
     -- Persisted in save game (exposure and peakExposure, status computed on update)
     self.baleRainExposureTimes = {}
 
+    -- Every Bale currently in the item system, { [bale] = true }, kept up to date by the
+    -- ItemSystem add/remove hooks at the bottom of this file, so the rain check walks bales
+    -- only instead of every item on the map. Seeded once on the first update to pick up
+    -- anything added before this instance existed.
+    self.bales = {}
+    self.balesSeeded = false
+
+    -- Fill types that can rot, built on first use (fill type managers are ready by then)
+    self.rottableFillTypes = nil
+
     -- Track last update time
     self.timeSinceLastUpdate = 0
 
@@ -235,11 +245,19 @@ function BaleRottingSystem:update(dt)
             end
     end
 
+    if not self.balesSeeded then
+        for _, item in pairs(items) do
+            self:onItemAdded(item)
+        end
+        self.balesSeeded = true
+    end
+
     -- Add any untracked rottable bales (if it's raining)
     if isRaining then
-        for uniqueId, item in pairs(items) do
-            if self:isBaleRottable(item) and not balesToProcess[uniqueId] then
-                balesToProcess[uniqueId] = item
+        for bale in pairs(self.bales) do
+            local uniqueId = bale.uniqueId
+            if uniqueId ~= nil and not balesToProcess[uniqueId] and self:isBaleRottable(bale) then
+                balesToProcess[uniqueId] = bale
             end
         end
     end
@@ -367,27 +385,44 @@ function BaleRottingSystem:isBaleRottable(item)
         return false
     end
 
-    local rottableFillTypes = {
-        [FillType.SILAGE] = true,
-        [FillType.STRAW] = true
-    }
+    return self:getRottableFillTypes()[item.fillType] == true
+end
 
-    if rottableFillTypes[item.fillType] then
-        return true
-    end
-
-    local converter = g_fillTypeManager:getConverterDataByName("TEDDER")
-    for fromFillType, to in pairs(converter) do
-        local targetFillType = to.targetFillTypeIndex
-        -- Skip non-converting entries (where source and target are the same)
-        if fromFillType ~= targetFillType then
-            if item.fillType == targetFillType or item.fillType == fromFillType then
-                return true
+---
+-- Silage, straw, and both sides of every converting TEDDER entry (grass/hay etc.).
+-- Built once; the converter table doesn't change after load.
+---
+function BaleRottingSystem:getRottableFillTypes()
+    if self.rottableFillTypes == nil then
+        local types = {
+            [FillType.SILAGE] = true,
+            [FillType.STRAW] = true
+        }
+        local converter = g_fillTypeManager:getConverterDataByName("TEDDER")
+        if converter ~= nil then
+            for fromFillType, to in pairs(converter) do
+                local targetFillType = to.targetFillTypeIndex
+                -- Skip non-converting entries (where source and target are the same)
+                if fromFillType ~= targetFillType then
+                    types[fromFillType] = true
+                    types[targetFillType] = true
+                end
             end
         end
+        self.rottableFillTypes = types
     end
+    return self.rottableFillTypes
+end
 
-    return false
+function BaleRottingSystem:onItemAdded(item)
+    if not self.isServer then return end
+    if g_currentMission.objectsToClassName[item] == "Bale" then
+        self.bales[item] = true
+    end
+end
+
+function BaleRottingSystem:onItemRemoved(item)
+    self.bales[item] = nil
 end
 
 ---
@@ -504,5 +539,21 @@ end
 Bale.delete = Utils.prependedFunction(Bale.delete, function(self)
     if g_currentMission.baleRottingSystem then
         g_currentMission.baleRottingSystem:onBaleDeleted(self)
+    end
+end)
+
+-- Keep BaleRottingSystem.bales in step with the item system. Appended so addItem has
+-- already rejected duplicates/invalid items (itemsToSave is only set on success).
+ItemSystem.addItem = Utils.appendedFunction(ItemSystem.addItem, function(itemSystem, item)
+    local brs = g_currentMission ~= nil and g_currentMission.baleRottingSystem
+    if brs and itemSystem.itemsToSave[item] ~= nil then
+        brs:onItemAdded(item)
+    end
+end)
+
+ItemSystem.removeItem = Utils.appendedFunction(ItemSystem.removeItem, function(itemSystem, item)
+    local brs = g_currentMission ~= nil and g_currentMission.baleRottingSystem
+    if brs then
+        brs:onItemRemoved(item)
     end
 end)

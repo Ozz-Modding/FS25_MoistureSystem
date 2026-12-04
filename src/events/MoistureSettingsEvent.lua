@@ -63,8 +63,26 @@ function MoistureSettingsEvent:readStream(streamId, connection)
 end
 
 function MoistureSettingsEvent:run(connection)
-    if not connection:getIsServer() then
-        g_server:broadcastEvent(MoistureSettingsEvent.new())
+    local fromClient = not connection:getIsServer()
+
+    if fromClient then
+        -- The menu only greys controls out on the client, so the server has to enforce the
+        -- same rules: no moistureSettings permission -> ignore the whole event; permission
+        -- but not admin -> only the settings the menu lets them touch (the non-serverOnly
+        -- ones) are taken, everything else keeps the server's current value.
+        local mission = g_currentMission
+        if not mission:getHasPlayerPermission(Farm.PERMISSION.MOISTURE_SETTINGS, connection) then
+            return
+        end
+        local isAdmin = connection:getIsLocal() or mission.userManager:getIsConnectionMasterUser(connection)
+        if not isAdmin then
+            local current = mission.MoistureSystem.settings
+            for id, def in pairs(MoistureSettings.SETTINGS) do
+                if def.serverOnly and self[id] ~= nil then
+                    self[id] = current[id]
+                end
+            end
+        end
     end
 
     local wps = g_currentMission.WeatherProfileSystem
@@ -91,6 +109,12 @@ function MoistureSettingsEvent:run(connection)
     g_currentMission.MoistureSystem.settings.irrigationCostMultiplier = self.irrigationCostMultiplier
     g_currentMission.MoistureSystem.settings.irrigationContractors = self.irrigationContractors
     g_currentMission.MoistureSystem.settings.irrigationContractorCapacity = self.irrigationContractorCapacity
+
+    -- Broadcast after applying: new() reads the server's settings, so broadcasting first
+    -- sent everyone the old values and reverted a remote admin's change.
+    if fromClient then
+        g_server:broadcastEvent(MoistureSettingsEvent.new())
+    end
 
     if connection:getIsServer() then
         -- Update UI controls if they exist

@@ -218,6 +218,7 @@ function MSPlayerHUDExtension:showFillTypeInfo()
     local harvestTracker = g_currentMission.groundPropertyTracker
     if harvestTracker == nil then
         box:clear()
+        self.msFillTypeBoxKey = nil
         return
     end
 
@@ -227,6 +228,7 @@ function MSPlayerHUDExtension:showFillTypeInfo()
     local fillTypeIndex = DensityMapHeightUtil.getFillTypeAtArea(x, z, x - 1, z - 1, x + 1, z + 1)
     if fillTypeIndex == nil or fillTypeIndex == FillType.UNKNOWN then
         box:clear()
+        self.msFillTypeBoxKey = nil
         return
     end
 
@@ -234,11 +236,28 @@ function MSPlayerHUDExtension:showFillTypeInfo()
     local properties = harvestTracker:getPilePropertiesAtPosition(x, z, fillTypeIndex)
     if properties == nil then
         box:clear()
+        self.msFillTypeBoxKey = nil
         return
     end
 
-    local fillTypeName = g_fillTypeManager:getFillTypeTitleByIndex(fillTypeIndex)
     local moisture = properties.moisture
+
+    -- The box keeps its lines between frames; only rebuild them (strings, i18n lookups)
+    -- when what they show has changed. Otherwise just keep it on screen.
+    local key = self.msFillTypeBoxKey
+    if key ~= nil and key.fillTypeIndex == fillTypeIndex and key.moisture == moisture
+        and key.quality == properties.quality and key.volume == properties.volume then
+        box:showNextFrame()
+        return
+    end
+    self.msFillTypeBoxKey = {
+        fillTypeIndex = fillTypeIndex,
+        moisture = moisture,
+        quality = properties.quality,
+        volume = properties.volume
+    }
+
+    local fillTypeName = g_fillTypeManager:getFillTypeTitleByIndex(fillTypeIndex)
 
     box:clear()
     box:setTitle(fillTypeName)
@@ -318,6 +337,19 @@ function MSPlayerHUDExtension:showObjectMoistureInfo()
         return
     end
 
+    -- The box keeps its lines between frames, so only rebuild them (strings, i18n
+    -- lookups) when the object or any of its numbers has changed.
+    if self.msObjectBoxObject == self.object and self.msObjectBoxSource == source
+        and MSPlayerHUDExtension.objectSnapshotMatches(self.msObjectBoxSnapshot, objectData) then
+        if self.msObjectBoxHasData then
+            box:showNextFrame()
+        end
+        return
+    end
+    self.msObjectBoxObject = self.object
+    self.msObjectBoxSource = source
+    self.msObjectBoxSnapshot = MSPlayerHUDExtension.takeObjectSnapshot(objectData)
+
     box:clear()
 
     -- Try to get a meaningful title
@@ -351,12 +383,40 @@ function MSPlayerHUDExtension:showObjectMoistureInfo()
         end
     end
 
+    self.msObjectBoxHasData = hasData
     if hasData then
         box:showNextFrame()
     end
 end
 
 PlayerHUDUpdater.showObjectMoistureInfo = MSPlayerHUDExtension.showObjectMoistureInfo
+
+-- Copy of the numbers an object's HUD lines are built from: { entries = { [fillTypeName] =
+-- { moisture, quality } }, count = n }. Plain values, so later changes to objectInfo
+-- (mutated in place or replaced) show up as a mismatch.
+function MSPlayerHUDExtension.takeObjectSnapshot(objectData)
+    local entries, count = {}, 0
+    for fillTypeName, infoEntry in pairs(objectData) do
+        entries[fillTypeName] = { moisture = infoEntry.moisture, quality = infoEntry.quality }
+        count = count + 1
+    end
+    return { entries = entries, count = count }
+end
+
+-- True if objectData still holds exactly the snapshot's fill types and values.
+-- Allocation-free, so it is cheap to run every frame.
+function MSPlayerHUDExtension.objectSnapshotMatches(snapshot, objectData)
+    if snapshot == nil then return false end
+    local count = 0
+    for fillTypeName, infoEntry in pairs(objectData) do
+        local saved = snapshot.entries[fillTypeName]
+        if saved == nil or saved.moisture ~= infoEntry.moisture or saved.quality ~= infoEntry.quality then
+            return false
+        end
+        count = count + 1
+    end
+    return count == snapshot.count
+end
 
 ---
 -- Show moisture data for vehicles/objects being looked at

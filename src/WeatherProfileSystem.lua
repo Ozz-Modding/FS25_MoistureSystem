@@ -150,7 +150,7 @@ function WeatherProfileSystem:loadProfileXML(path)
         end
     end
     if not hasNormal then
-        print("[WeatherProfileSystem] Skipping profile '%s' (%s): no 'normal' scenario defined", id, path)
+        print(string.format("[WeatherProfileSystem] Skipping profile '%s' (%s): no 'normal' scenario defined", tostring(id), tostring(path)))
         delete(xmlFile)
         return
     end
