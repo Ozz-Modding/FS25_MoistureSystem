@@ -40,6 +40,23 @@ function WeatherProfileSystem:getSpellHoursForMonth()
     return minH, maxH
 end
 
+-- Rain, snow and hail fall in short showers (real UK rain averages under 3 hours) instead of sharing
+-- the dry-spell length. At 12% rain and 6-15h spells a 3-day month drew only ~7 spells, so nearly
+-- half of all summer months had no rain at all; short showers give the same hours of rain, spread out.
+function WeatherProfileSystem:getShowerHoursForMonth()
+    local daysPerPeriod = (g_currentMission.environment and g_currentMission.environment.daysPerPeriod) or 1
+    return daysPerPeriod >= 5 and 2 or 1, math.min(4, daysPerPeriod + 1)
+end
+
+WeatherProfileSystem.IS_PRECIPITATION = {
+    [WeatherType.RAIN] = true,
+    [WeatherType.SNOW] = true,
+    [WeatherType.HAIL] = true,
+}
+
+-- Pool copies per unit of weight, before dividing by spell length. Only sets rounding precision.
+WeatherProfileSystem.POOL_RESOLUTION = 20
+
 WeatherProfileSystem.SEASONS = {
     {months = {3, 4, 5}},
     {months = {6, 7, 8}},
@@ -679,15 +696,13 @@ function WeatherProfileSystem:rebuildWeatherWeights(weather)
         [WeatherType.SUN]              = {},
     }
 
-    -- The scheduler picks an object from the weighted pool (frequency proportional to its
-    -- pool copies), then runs it for a random minHours..maxHours taken from that object's
-    -- variation. So measured HOURS of a type == poolShare(type) * avgDuration(type). The
-    -- base game gives different types wildly different durations (long sun spells, short rain
-    -- spells), which skews hours away from the weights. We neutralize that by forcing EVERY
-    -- variation to the same duration range, so avgDuration is identical across types and
-    -- cancels out: hours(type) becomes proportional to poolShare(type) == weight(type).
-    -- With equal durations, pool copies are just the (redirected) weight.
+    -- The scheduler picks an object from the weighted pool (frequency proportional to its pool
+    -- copies), then runs it for a random minHours..maxHours from that object's variation. So a type's
+    -- HOURS == poolShare(type) * avgDuration(type). We set every duration ourselves (dry spells long,
+    -- showers short) and divide each type's copies by its average duration, which makes its share of
+    -- hours equal its weight.
     local minH, maxH = self:getSpellHoursForMonth()
+    local showerMinH, showerMaxH = self:getShowerHoursForMonth()
 
     for season, baseObjects in pairs(weather.weatherObjects) do
         -- First pass: normalize durations and record which weather types this season can schedule.
@@ -695,9 +710,10 @@ function WeatherProfileSystem:rebuildWeatherWeights(weather)
         for _, obj in ipairs(baseObjects) do
             available[obj.weatherType] = true
             if obj.variations then
+                local isShower = WeatherProfileSystem.IS_PRECIPITATION[obj.weatherType]
                 for _, v in ipairs(obj.variations) do
-                    v.minHours = minH
-                    v.maxHours = maxH
+                    v.minHours = isShower and showerMinH or minH
+                    v.maxHours = isShower and showerMaxH or maxH
                 end
             end
         end
@@ -723,7 +739,11 @@ function WeatherProfileSystem:rebuildWeatherWeights(weather)
         for _, obj in ipairs(baseObjects) do
             local weight = effectiveWeight[obj.weatherType] or 0
             if weight > 0 then
-                for _ = 1, weight do
+                local isShower = WeatherProfileSystem.IS_PRECIPITATION[obj.weatherType]
+                local averageHours = isShower and (showerMinH + showerMaxH) / 2 or (minH + maxH) / 2
+                local copies = math.max(1,
+                    math.floor(weight * WeatherProfileSystem.POOL_RESOLUTION / averageHours + 0.5))
+                for _ = 1, copies do
                     table.insert(newWeighted, obj.index)
                 end
             end
@@ -791,7 +811,14 @@ function WeatherProfileSystem:onPeriodChanged()
     end
     self:rollWeightVariation(month)
     local weather = g_currentMission.environment.weather
+    -- Weather:rebuild always opens with firstWeatherType (sun), which made the 1st of every month
+    -- sunny and cost each month some of its rain. Without it the first spell is drawn from the pool.
+    local firstWeatherType = weather.firstWeatherType
+    if g_currentMission.MoistureSystem.settings.overrideWeather then
+        weather.firstWeatherType = nil
+    end
     weather:rebuild()
+    weather.firstWeatherType = firstWeatherType
     self:applyTemperatureToVariations(weather)
 
     if self.activeScenarioId ~= previousActive or self.nextYearScenarioId ~= previousNext then

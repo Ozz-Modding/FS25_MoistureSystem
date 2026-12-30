@@ -454,7 +454,7 @@ function IrrigationSystem:decayBoosts()
     local env = g_currentMission.environment
     local now = env:getMonotonicHour()
     local isRaining = self:getIsRaining()
-    local temperature = env.weather.temperatureUpdater.currentTemperature or 20
+    local temperature = env.weather.temperatureUpdater:getTemperatureAtTime(env.dayTime)
     local drain = self:getDrainPpPerHour(temperature, env.daysPerPeriod or 1) / 100
 
     local pruned = false

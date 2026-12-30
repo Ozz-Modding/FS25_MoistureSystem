@@ -57,6 +57,23 @@ MoistureSystem.MapProfileDefaults = {
 -- 1.0 = original tuning; raise to make moisture chase the clamp bounds faster.
 MoistureSystem.RATE_SCALE = 1.1
 
+-- Field moisture rates, in percentage points per game hour on 1-day months (longer months scale
+-- through getScaleFactor). These are the only things that move field moisture: what the player sees
+-- in the sky decides which apply, and the monthly min/max is just a backstop. If moisture comes out
+-- wrong, tune these.
+MoistureSystem.FIELD_RAIN_GAIN = 3.6          -- full-intensity rain on bone-dry ground
+MoistureSystem.FIELD_SATURATION = 36          -- moisture % at which rain runs off instead of soaking in
+MoistureSystem.FIELD_DRY_LOSS = 1.7           -- clear sky, sun overhead, 20 degrees C, 15% moisture
+MoistureSystem.FIELD_DRY_TEMP_POWER = 3.2     -- how strongly warmth speeds drying
+MoistureSystem.FIELD_DRY_MOISTURE_POWER = 3.8 -- wet ground dries much faster than dry ground (must not be 1)
+MoistureSystem.FIELD_DRY_SUN_POWER = 5        -- how much a low autumn/winter sun weakens drying
+MoistureSystem.FIELD_DRY_CLOUD_FACTOR = 0.8   -- drying under cloud, relative to clear sky
+MoistureSystem.FIELD_DRY_NIGHT_FACTOR = 0.05  -- drying after sunset, relative to an overhead sun
+-- Drought: once it has not rained for this many months, drying speeds up steadily the longer it lasts.
+-- Any shower resets it. Without this, drying fades out as the ground dries and crops never wither.
+MoistureSystem.FIELD_DROUGHT_START_MONTHS = 0.85
+MoistureSystem.FIELD_DROUGHT_GAIN = 12        -- extra drying speed per further month (12 = +1200%)
+
 function MoistureSystem:getScaleFactor()
     local daysPerPeriod = g_currentMission.environment.daysPerPeriod or 1
     local clamped = math.min(daysPerPeriod, 5)
@@ -148,6 +165,7 @@ function MoistureSystem:loadMap()
 
     if g_addCheatCommands and g_currentMission:getIsServer() then
         addConsoleCommand("msSetMoisture", "Set Moisture", "consoleCommandSetMoisture", self)
+        addConsoleCommand("msMoistureLog", "Toggle hourly moisture logging to log.txt", "consoleCommandMoistureLog", self)
         local wps = g_currentMission.WeatherProfileSystem
         addConsoleCommand("msWeatherDebug", "Dump active weather profile/scenario", "consoleCommandWeatherDebug", wps)
         addConsoleCommand("msSetScenario", "Force-set active weather scenario", "consoleCommandSetScenario", wps)
@@ -179,9 +197,64 @@ function MoistureSystem:consoleCommandSetMoisture(newMoisture)
     return string.format("New moisture is %.3f", newMoistureNum)
 end
 
+---
+-- Toggle the hourly balance log. Off by default and never saved, so it only runs when asked for.
+---
+function MoistureSystem:consoleCommandMoistureLog()
+    if not g_currentMission:getIsServer() then return end
+    self.moistureLogEnabled = not self.moistureLogEnabled
+    if not self.moistureLogEnabled then return "Moisture log OFF" end
+
+    print(string.format("MSLOG_START,profile=%s,weatherControl=%s,gain=%.2f,loss=%.2f,daysPerPeriod=%d",
+        self.settings.weatherProfile, tostring(self.settings.overrideWeather),
+        self.settings.moistureGainMultiplier, self.settings.moistureLossMultiplier,
+        g_currentMission.environment.daysPerPeriod))
+    print("MSLOG_COLUMNS,year,month,day,hour,scenario,weather,rain,snow,hail,temp,moisture," ..
+        "fieldMin,fieldAvg,fieldMax,clampMin,clampMax,timeScale")
+    self:logMoistureSample()
+    return "Moisture log ON - one MSLOG line per game hour in log.txt"
+end
+
+---
+-- Print one CSV line of current weather and moisture. Field figures are sampled at field centres
+-- through getMoistureAtPosition, so they include the terrain and irrigation adjustments a harvest sees.
+---
+function MoistureSystem:logMoistureSample()
+    local environment = g_currentMission.environment
+    local weather = environment.weather
+    local wps = g_currentMission.WeatherProfileSystem
+    local month = MoistureSystem.periodToMonth(environment.currentPeriod)
+    local clamp = wps:getClampForMonth(month)
+
+    local fieldMin, fieldMax, sum, count = math.huge, -math.huge, 0, 0
+    for _, field in pairs(g_fieldManager.fields) do
+        local x, z = field:getCenterOfFieldWorldPosition()
+        if x ~= nil and z ~= nil then
+            local moisture = self:getMoistureAtPosition(x, z)
+            fieldMin = math.min(fieldMin, moisture)
+            fieldMax = math.max(fieldMax, moisture)
+            sum = sum + moisture
+            count = count + 1
+        end
+    end
+    if count == 0 then
+        fieldMin, fieldMax, sum, count = self.currentMoisturePercent, self.currentMoisturePercent,
+            self.currentMoisturePercent, 1
+    end
+
+    print(string.format("MSLOG,%d,%d,%d,%d,%s,%s,%.2f,%.2f,%.2f,%.1f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.0f",
+        environment.currentYear, month, environment.currentMonotonicDay, environment.currentHour,
+        tostring(wps.activeScenarioId), tostring(WeatherType.getName(weather:getCurrentWeatherType())),
+        weather:getRainFallScale(), weather:getSnowFallScale(), weather:getHailFallScale(),
+        weather.temperatureUpdater:getTemperatureAtTime(environment.dayTime),
+        self.currentMoisturePercent * 100, fieldMin * 100, sum / count * 100, fieldMax * 100,
+        clamp.min, clamp.max, g_currentMission:getEffectiveTimeScale()))
+end
+
 function MoistureSystem:delete()
     if g_addCheatCommands then
         removeConsoleCommand("msSetMoisture")
+        removeConsoleCommand("msMoistureLog")
         removeConsoleCommand("msWeatherDebug")
         removeConsoleCommand("msSetScenario")
         removeConsoleCommand("msListScenarios")
@@ -222,7 +295,10 @@ function MoistureSystem:update(dt)
     self.timeSinceLastUpdate = self.timeSinceLastUpdate + dt
 
     -- Only update every updateInterval milliseconds
-    if self.timeSinceLastUpdate >= self.updateInterval then
+    -- At very high fast-forward a normal interval spans several game hours and would step right over
+    -- short showers, so also update whenever half a game hour has passed.
+    local gameMs = self.timeSinceLastUpdate * g_currentMission:getEffectiveTimeScale()
+    if self.timeSinceLastUpdate >= self.updateInterval or gameMs >= 1800000 then
         self:updateMoistureLevel(self.timeSinceLastUpdate)
         self.timeSinceLastUpdate = 0
     end
@@ -255,7 +331,10 @@ function MoistureSystem:updateMoistureLevel(delta)
     local rainfall = weather:getRainFallScale()
     local snowfall = weather:getSnowFallScale()
     local hailfall = weather:getHailFallScale()
-    local temperature = weather.temperatureUpdater.currentTemperature or 20
+    -- Floored at 0: the loss rate is proportional to temperature, so a sub-zero reading would
+    -- flip its sign and make dry freezing weather add moisture.
+    local temperature = math.max(0,
+        weather.temperatureUpdater:getTemperatureAtTime(g_currentMission.environment.dayTime))
     local currentHour = g_currentMission.environment.currentHour
 
     -- Calculate moisture delta
@@ -265,7 +344,6 @@ function MoistureSystem:updateMoistureLevel(delta)
     if rainfall > 0 or snowfall > 0 or hailfall > 0 then
         moistureDelta = (rainfall + (snowfall * 0.55) + (hailfall * 0.5)) * 0.0076526775 * scaledDelta *
             self.settings.moistureGainMultiplier * scaleFactor * MoistureSystem.RATE_SCALE
-        self:adjustMoisture(moistureDelta)
     else
         -- Lose moisture from temperature (warmer = more loss)
         -- Only lose during daytime (6am-8pm) or reduced loss at night
@@ -287,9 +365,12 @@ function MoistureSystem:updateMoistureLevel(delta)
         end
 
         moistureDelta = moistureDelta - (rateFactor * scaledDelta * sunFactor * self.settings.moistureLossMultiplier * scaleFactor * MoistureSystem.RATE_SCALE)
-
-        self:adjustMoisture(moistureDelta)
     end
+
+    -- `moistureDelta` above now only drives cut grass, hay and swaths (fed to the tracker below).
+    -- Standing fields use their own rates, which also depend on how wet the ground already is.
+    self:adjustMoisture(self:getFieldMoistureDelta(
+        delta * g_currentMission:getEffectiveTimeScale() / 3600000, rainfall, snowfall, hailfall, temperature))
 
     -- Feed the global field moisture delta and elapsed time into the tracker's
     -- drying / rain-exposure accumulators. The per-pile application is amortized
@@ -299,6 +380,53 @@ function MoistureSystem:updateMoistureLevel(delta)
     if g_currentMission.groundPropertyTracker then
         g_currentMission.groundPropertyTracker:feedMoistureDelta(moistureDelta, delta)
     end
+end
+
+---
+-- Field moisture change over `hours` of the weather currently in the sky. Rain, snow and hail wet the
+-- ground; otherwise it dries by temperature, sun or cloud, and whether the sun is up. There is no
+-- target level: a long spell without rain keeps drying until crops wither.
+-- The gain/loss settings are relative to their default of 3.
+---
+function MoistureSystem:getFieldMoistureDelta(hours, rainfall, snowfall, hailfall, temperature)
+    local environment = g_currentMission.environment
+    local start = self.currentMoisturePercent * 100
+    local scale = self:getScaleFactor()
+    local precipitation = rainfall + snowfall * 0.55 + hailfall * 0.5
+
+    -- Both rates depend on the current moisture, so each branch uses the exact solution over `hours`
+    -- rather than one big step. Fast-forward and normal play then give the same result, and very wet
+    -- ground on a hot day cannot overshoot to zero.
+    if precipitation > 0 then
+        local saturation = MoistureSystem.FIELD_SATURATION
+        if start >= saturation then return 0 end
+        local gain = MoistureSystem.FIELD_RAIN_GAIN * precipitation * scale * self.settings.moistureGainMultiplier / 3
+        return (saturation - start) * (1 - math.exp(-gain * hours / saturation)) / 100
+    end
+
+    if start <= 0 then return 0 end
+
+    local loss = MoistureSystem.FIELD_DRY_LOSS * (temperature / 20) ^ MoistureSystem.FIELD_DRY_TEMP_POWER
+        * scale * self.settings.moistureLossMultiplier / 3
+    if environment.isSunOn then
+        -- Midday sun height for today: 1 is straight overhead, lower in autumn and winter.
+        local sunHeight = math.max(0, -math.sin(environment.daylight:getSunHeightAngle()))
+        loss = loss * sunHeight ^ MoistureSystem.FIELD_DRY_SUN_POWER
+    else
+        loss = loss * MoistureSystem.FIELD_DRY_NIGHT_FACTOR
+    end
+    if environment.weather:getCurrentWeatherType() ~= WeatherType.SUN then
+        loss = loss * MoistureSystem.FIELD_DRY_CLOUD_FACTOR
+    end
+    -- timeSinceLastRain is the engine's own counter (game ms, kept in the savegame).
+    local dryMonths = (environment.weather.timeSinceLastRain or 0) / (86400000 * (environment.daysPerPeriod or 1))
+    loss = loss * (1 + MoistureSystem.FIELD_DROUGHT_GAIN
+        * math.max(0, dryMonths - MoistureSystem.FIELD_DROUGHT_START_MONTHS))
+
+    -- d(m)/dt = -loss * (m / 15) ^ power, with m in units of 15% moisture.
+    local power = MoistureSystem.FIELD_DRY_MOISTURE_POWER
+    local dried = 15 * ((start / 15) ^ (1 - power) + (power - 1) * loss * hours / 15) ^ (1 / (1 - power))
+    return (dried - start) / 100
 end
 
 ---
@@ -1009,6 +1137,10 @@ function MoistureSystem:onHourChanged()
 
     if g_currentMission.irrigationSystem then
         g_currentMission.irrigationSystem:onHourChanged()
+    end
+
+    if self.moistureLogEnabled then
+        self:logMoistureSample()
     end
 end
 

@@ -49,7 +49,7 @@ local dataDefinitions = {
         idealMin          = 0.08, idealMax          = 0.10,
         yieldCurveStart   = 0.07, yieldCurveFloor   = 0.03,
         yieldLossMaxDry   = 0.55, qualityLossMaxDry = 0.15,
-        qualityCurveStart = 0.11, qualityCurveFloor = 0.18,
+        qualityCurveStart = 0.11, qualityCurveFloor = 0.22, -- grade A up to ~13.4%
         qualityLossMaxWet = 0.35, yieldLossMaxWet   = 0.10,
         witherThreshold   = 0.02,
     },

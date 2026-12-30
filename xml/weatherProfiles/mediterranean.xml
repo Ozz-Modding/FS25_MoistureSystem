@@ -1,119 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
+
 <weatherProfile id="mediterranean" displayName="Mediterranean">
     <scenarios>
         <scenario id="normal" weight="10">
-            <month id="1"  tempMin="7"  tempMax="13"
-                rain="5" thunder="1" snow="0" hail="1" sun="4" partlyCloudy="4" cloudy="5"
-                moistureMin="18" moistureMax="38"/>
-            <month id="2"  tempMin="7"  tempMax="14"
-                rain="5" thunder="1" snow="0" hail="1" sun="4" partlyCloudy="4" cloudy="4"
-                moistureMin="17" moistureMax="36"/>
-            <month id="3"  tempMin="9"  tempMax="16"
-                rain="4" thunder="1" snow="0" hail="1" sun="5" partlyCloudy="4" cloudy="3"
-                moistureMin="13" moistureMax="28"/>
-            <month id="4"  tempMin="12" tempMax="19"
-                rain="3" thunder="1" snow="0" hail="1" sun="6" partlyCloudy="4" cloudy="2"
-                moistureMin="9"  moistureMax="21"/>
-            <month id="5"  tempMin="15" tempMax="25"
-                rain="2" thunder="1" snow="0" hail="0" sun="7" partlyCloudy="4" cloudy="2"
-                moistureMin="6"  moistureMax="16"/>
-            <month id="6"  tempMin="19" tempMax="30"
-                rain="1" thunder="0" snow="0" hail="0" sun="9" partlyCloudy="3" cloudy="1"
-                moistureMin="3"  moistureMax="9"/>
-            <month id="7"  tempMin="22" tempMax="34"
-                rain="0" thunder="0" snow="0" hail="0" sun="10" partlyCloudy="3" cloudy="1"
-                moistureMin="7"  moistureMax="16"/>
-            <month id="8"  tempMin="22" tempMax="33"
-                rain="0" thunder="1" snow="0" hail="0" sun="9" partlyCloudy="3" cloudy="1"
-                moistureMin="7"  moistureMax="16"/>
-            <month id="9"  tempMin="18" tempMax="28"
-                rain="3" thunder="2" snow="0" hail="1" sun="6" partlyCloudy="3" cloudy="2"
-                moistureMin="6"  moistureMax="16"/>
-            <month id="10" tempMin="14" tempMax="21"
-                rain="5" thunder="2" snow="0" hail="1" sun="4" partlyCloudy="3" cloudy="3"
-                moistureMin="11" moistureMax="24"/>
-            <month id="11" tempMin="10" tempMax="17"
-                rain="6" thunder="1" snow="0" hail="1" sun="3" partlyCloudy="3" cloudy="4"
-                moistureMin="15" moistureMax="32"/>
-            <month id="12" tempMin="7"  tempMax="13"
-                rain="5" thunder="1" snow="0" hail="1" sun="4" partlyCloudy="4" cloudy="4"
-                moistureMin="18" moistureMax="37"/>
+            <month id="1"  tempMin="4"  tempMax="15"
+                rain="7" thunder="0" snow="0" hail="0" sun="22" partlyCloudy="11" cloudy="10"
+                moistureMin="7"  moistureMax="37" />
+            <month id="2"  tempMin="5"  tempMax="17"
+                rain="7" thunder="0" snow="0" hail="0" sun="22" partlyCloudy="12" cloudy="9"
+                moistureMin="9"  moistureMax="35" />
+            <month id="3"  tempMin="6"  tempMax="19"
+                rain="7" thunder="0" snow="0" hail="0" sun="24" partlyCloudy="11" cloudy="8"
+                moistureMin="6"  moistureMax="34" />
+            <month id="4"  tempMin="9"  tempMax="23"
+                rain="6" thunder="0" snow="0" hail="0" sun="24" partlyCloudy="12" cloudy="8"
+                moistureMin="1"  moistureMax="32" />
+            <month id="5"  tempMin="13" tempMax="27"
+                rain="5" thunder="0" snow="0" hail="0" sun="26" partlyCloudy="12" cloudy="7"
+                moistureMin="0"  moistureMax="25" />
+            <month id="6"  tempMin="17" tempMax="30"
+                rain="5" thunder="0" snow="0" hail="0" sun="33" partlyCloudy="9" cloudy="3"
+                moistureMin="0"  moistureMax="23" />
+            <month id="7"  tempMin="19" tempMax="33"
+                rain="5" thunder="0" snow="0" hail="0" sun="39" partlyCloudy="5" cloudy="1"
+                moistureMin="0"  moistureMax="21" />
+            <month id="8"  tempMin="19" tempMax="33"
+                rain="5" thunder="0" snow="0" hail="0" sun="37" partlyCloudy="6" cloudy="2"
+                moistureMin="0"  moistureMax="19" />
+            <month id="9"  tempMin="17" tempMax="30"
+                rain="5" thunder="1" snow="0" hail="0" sun="29" partlyCloudy="10" cloudy="5"
+                moistureMin="0"  moistureMax="22" />
+            <month id="10" tempMin="13" tempMax="26"
+                rain="6" thunder="1" snow="0" hail="0" sun="24" partlyCloudy="11" cloudy="8"
+                moistureMin="0"  moistureMax="26" />
+            <month id="11" tempMin="9"  tempMax="20"
+                rain="9" thunder="0" snow="0" hail="0" sun="20" partlyCloudy="11" cloudy="10"
+                moistureMin="1"  moistureMax="32" />
+            <month id="12" tempMin="5"  tempMax="16"
+                rain="8" thunder="0" snow="0" hail="0" sun="21" partlyCloudy="11" cloudy="10"
+                moistureMin="6"  moistureMax="35" />
         </scenario>
         <scenario id="drought" weight="2">
-            <month id="1"  tempMin="8"  tempMax="15"
-                rain="3" thunder="0" snow="0" hail="0" sun="6" partlyCloudy="4" cloudy="3"
-                moistureMin="12" moistureMax="26"/>
-            <month id="2"  tempMin="8"  tempMax="16"
-                rain="2" thunder="0" snow="0" hail="0" sun="7" partlyCloudy="4" cloudy="2"
-                moistureMin="11" moistureMax="24"/>
-            <month id="3"  tempMin="11" tempMax="19"
-                rain="2" thunder="0" snow="0" hail="0" sun="7" partlyCloudy="4" cloudy="2"
-                moistureMin="8"  moistureMax="18"/>
-            <month id="4"  tempMin="14" tempMax="22"
-                rain="1" thunder="0" snow="0" hail="0" sun="8" partlyCloudy="4" cloudy="1"
-                moistureMin="5"  moistureMax="13"/>
-            <month id="5"  tempMin="17" tempMax="26"
-                rain="1" thunder="0" snow="0" hail="0" sun="9" partlyCloudy="3" cloudy="1"
-                moistureMin="3"  moistureMax="9"/>
-            <month id="6"  tempMin="22" tempMax="33"
-                rain="0" thunder="0" snow="0" hail="0" sun="11" partlyCloudy="2" cloudy="0"
-                moistureMin="1"  moistureMax="5"/>
-            <month id="7"  tempMin="25" tempMax="37"
-                rain="0" thunder="0" snow="0" hail="0" sun="11" partlyCloudy="2" cloudy="0"
-                moistureMin="1"  moistureMax="4"/>
-            <month id="8"  tempMin="24" tempMax="36"
-                rain="0" thunder="0" snow="0" hail="0" sun="11" partlyCloudy="2" cloudy="0"
-                moistureMin="1"  moistureMax="5"/>
-            <month id="9"  tempMin="20" tempMax="30"
-                rain="1" thunder="1" snow="0" hail="0" sun="8" partlyCloudy="3" cloudy="1"
-                moistureMin="3"  moistureMax="9"/>
-            <month id="10" tempMin="15" tempMax="24"
-                rain="3" thunder="1" snow="0" hail="0" sun="6" partlyCloudy="3" cloudy="2"
-                moistureMin="7"  moistureMax="16"/>
-            <month id="11" tempMin="10" tempMax="18"
-                rain="4" thunder="1" snow="0" hail="0" sun="4" partlyCloudy="3" cloudy="3"
-                moistureMin="10" moistureMax="22"/>
-            <month id="12" tempMin="8"  tempMax="15"
-                rain="3" thunder="0" snow="0" hail="0" sun="5" partlyCloudy="4" cloudy="3"
-                moistureMin="12" moistureMax="25"/>
+            <month id="1"  tempMin="6"  tempMax="17"
+                rain="4" thunder="0" snow="0" hail="0" sun="26" partlyCloudy="13" cloudy="7"
+                moistureMin="0"  moistureMax="33" />
+            <month id="2"  tempMin="7"  tempMax="19"
+                rain="4" thunder="0" snow="0" hail="0" sun="27" partlyCloudy="13" cloudy="6"
+                moistureMin="0"  moistureMax="32" />
+            <month id="3"  tempMin="8"  tempMax="21"
+                rain="4" thunder="0" snow="0" hail="0" sun="28" partlyCloudy="13" cloudy="5"
+                moistureMin="0"  moistureMax="31" />
+            <month id="4"  tempMin="11" tempMax="25"
+                rain="4" thunder="0" snow="0" hail="0" sun="26" partlyCloudy="14" cloudy="6"
+                moistureMin="0"  moistureMax="27" />
+            <month id="5"  tempMin="15" tempMax="29"
+                rain="3" thunder="0" snow="0" hail="0" sun="29" partlyCloudy="13" cloudy="5"
+                moistureMin="0"  moistureMax="22" />
+            <month id="6"  tempMin="20" tempMax="33"
+                rain="3" thunder="0" snow="0" hail="0" sun="35" partlyCloudy="10" cloudy="2"
+                moistureMin="0"  moistureMax="20" />
+            <month id="7"  tempMin="22" tempMax="36"
+                rain="3" thunder="0" snow="0" hail="0" sun="41" partlyCloudy="5" cloudy="1"
+                moistureMin="0"  moistureMax="16" />
+            <month id="8"  tempMin="22" tempMax="36"
+                rain="3" thunder="0" snow="0" hail="0" sun="40" partlyCloudy="6" cloudy="1"
+                moistureMin="0"  moistureMax="16" />
+            <month id="9"  tempMin="19" tempMax="32"
+                rain="3" thunder="1" snow="0" hail="0" sun="32" partlyCloudy="11" cloudy="3"
+                moistureMin="0"  moistureMax="17" />
+            <month id="10" tempMin="15" tempMax="28"
+                rain="3" thunder="1" snow="0" hail="0" sun="29" partlyCloudy="12" cloudy="5"
+                moistureMin="0"  moistureMax="21" />
+            <month id="11" tempMin="11" tempMax="22"
+                rain="5" thunder="0" snow="0" hail="0" sun="25" partlyCloudy="13" cloudy="7"
+                moistureMin="0"  moistureMax="26" />
+            <month id="12" tempMin="7"  tempMax="18"
+                rain="5" thunder="0" snow="0" hail="0" sun="25" partlyCloudy="13" cloudy="7"
+                moistureMin="0"  moistureMax="31" />
         </scenario>
         <scenario id="wetWinter" weight="2">
-            <month id="1"  tempMin="6"  tempMax="12"
-                rain="8" thunder="1" snow="0" hail="1" sun="1" partlyCloudy="2" cloudy="6"
-                moistureMin="26" moistureMax="52"/>
-            <month id="2"  tempMin="6"  tempMax="12"
-                rain="8" thunder="1" snow="0" hail="1" sun="1" partlyCloudy="2" cloudy="5"
-                moistureMin="24" moistureMax="50"/>
-            <month id="3"  tempMin="8"  tempMax="15"
-                rain="6" thunder="1" snow="0" hail="1" sun="3" partlyCloudy="3" cloudy="4"
-                moistureMin="19" moistureMax="40"/>
-            <month id="4"  tempMin="11" tempMax="18"
-                rain="5" thunder="1" snow="0" hail="1" sun="4" partlyCloudy="3" cloudy="3"
-                moistureMin="14" moistureMax="30"/>
-            <month id="5"  tempMin="14" tempMax="24"
-                rain="3" thunder="1" snow="0" hail="0" sun="6" partlyCloudy="4" cloudy="2"
-                moistureMin="9"  moistureMax="21"/>
-            <month id="6"  tempMin="18" tempMax="29"
-                rain="1" thunder="0" snow="0" hail="0" sun="9" partlyCloudy="3" cloudy="1"
-                moistureMin="4"  moistureMax="11"/>
-            <month id="7"  tempMin="21" tempMax="33"
-                rain="0" thunder="0" snow="0" hail="0" sun="10" partlyCloudy="3" cloudy="1"
-                moistureMin="7"  moistureMax="16"/>
-            <month id="8"  tempMin="21" tempMax="32"
-                rain="0" thunder="1" snow="0" hail="0" sun="9" partlyCloudy="3" cloudy="1"
-                moistureMin="7"  moistureMax="16"/>
-            <month id="9"  tempMin="17" tempMax="27"
-                rain="3" thunder="2" snow="0" hail="1" sun="5" partlyCloudy="3" cloudy="3"
-                moistureMin="8"  moistureMax="19"/>
-            <month id="10" tempMin="13" tempMax="20"
-                rain="6" thunder="2" snow="0" hail="1" sun="2" partlyCloudy="3" cloudy="4"
-                moistureMin="14" moistureMax="30"/>
-            <month id="11" tempMin="9"  tempMax="16"
-                rain="8" thunder="1" snow="0" hail="1" sun="1" partlyCloudy="2" cloudy="5"
-                moistureMin="21" moistureMax="44"/>
-            <month id="12" tempMin="6"  tempMax="12"
-                rain="8" thunder="1" snow="0" hail="1" sun="1" partlyCloudy="2" cloudy="6"
-                moistureMin="25" moistureMax="52"/>
+            <month id="1"  tempMin="4"  tempMax="15"
+                rain="11" thunder="0" snow="0" hail="0" sun="13" partlyCloudy="11" cloudy="15"
+                moistureMin="8"  moistureMax="38" />
+            <month id="2"  tempMin="5"  tempMax="17"
+                rain="11" thunder="0" snow="0" hail="0" sun="14" partlyCloudy="11" cloudy="14"
+                moistureMin="7"  moistureMax="38" />
+            <month id="3"  tempMin="6"  tempMax="19"
+                rain="11" thunder="0" snow="0" hail="0" sun="15" partlyCloudy="11" cloudy="13"
+                moistureMin="10" moistureMax="36" />
+            <month id="4"  tempMin="9"  tempMax="23"
+                rain="6" thunder="0" snow="0" hail="0" sun="24" partlyCloudy="12" cloudy="8"
+                moistureMin="3"  moistureMax="33" />
+            <month id="5"  tempMin="13" tempMax="27"
+                rain="5" thunder="0" snow="0" hail="0" sun="26" partlyCloudy="12" cloudy="7"
+                moistureMin="0"  moistureMax="25" />
+            <month id="6"  tempMin="17" tempMax="30"
+                rain="5" thunder="0" snow="0" hail="0" sun="33" partlyCloudy="9" cloudy="3"
+                moistureMin="0"  moistureMax="23" />
+            <month id="7"  tempMin="19" tempMax="33"
+                rain="5" thunder="0" snow="0" hail="0" sun="39" partlyCloudy="5" cloudy="1"
+                moistureMin="0"  moistureMax="21" />
+            <month id="8"  tempMin="19" tempMax="33"
+                rain="5" thunder="0" snow="0" hail="0" sun="37" partlyCloudy="6" cloudy="2"
+                moistureMin="0"  moistureMax="19" />
+            <month id="9"  tempMin="17" tempMax="30"
+                rain="5" thunder="1" snow="0" hail="0" sun="29" partlyCloudy="10" cloudy="5"
+                moistureMin="0"  moistureMax="22" />
+            <month id="10" tempMin="13" tempMax="26"
+                rain="10" thunder="1" snow="0" hail="0" sun="15" partlyCloudy="11" cloudy="13"
+                moistureMin="0"  moistureMax="28" />
+            <month id="11" tempMin="9"  tempMax="20"
+                rain="14" thunder="0" snow="0" hail="0" sun="11" partlyCloudy="10" cloudy="15"
+                moistureMin="4"  moistureMax="33" />
+            <month id="12" tempMin="5"  tempMax="16"
+                rain="13" thunder="0" snow="0" hail="0" sun="13" partlyCloudy="10" cloudy="14"
+                moistureMin="7"  moistureMax="36" />
         </scenario>
     </scenarios>
 </weatherProfile>

@@ -161,6 +161,24 @@ innerMax = max - 0.1 * (max - min)
 ```
 This is what field moisture actually settles within. Always check inner range, not raw min/max, when evaluating grade A feasibility.
 
+**Field moisture comes only from the weather the player sees.** `MoistureSystem:getFieldMoistureDelta`
+adds moisture while it rains, snows or hails, and otherwise dries by temperature, sun or cloud, how
+high the sun gets, and how long since it last rained (`FIELD_DROUGHT_*`). Judge the weather first; if
+the rain and sun look right but moisture doesn't, tune these effect rates, not the weather. No monthly target or
+region-specific numbers: if moisture is wrong, tune the `MoistureSystem.FIELD_*` rates at the top of
+`main.lua` or the profile's weather. The monthly min/max is a backstop that should almost never
+engage. An earlier version pulled moisture toward a per-month level; it was removed because fields
+stopped drying at that level, so a rainless summer still gave grade A. Months without rain must be
+able to wither crops, so summer minimums have to leave the 80% inner range below the 2-3%
+`witherThreshold` (ukwest uses 0). Cut grass, hay and swaths still use the older `moistureDelta`.
+Target: realistic crops for the region at about 80-85% grade A over their harvest window in a normal
+year. Judge that by **quality >= 90**, not the ideal range (wheat is grade A from 7% to ~15.25%).
+`msMoistureLog` prints an hourly CSV line (`MSLOG`) to log.txt for checking this in game.
+
+**Weights are hours, not rainy days.** Published climate tables count days with >= 1 mm of rain; a
+"rainy day" is mostly dry hours. Real west UK is ~12% wet hours but ~42% rainy days. Authoring the
+weights from rainy-day tables is what made the profiles far too wet.
+
 **Grade A feasibility rule** — realistic primary crops for a region should be achievable at grade A in a normal scenario. It is not required for every crop in every scenario. When tuning clamps, verify the inner range overlaps the grade A window for the crop's FS25 harvest month(s).
 
 **FS25 harvest months** (relevant to profile tuning):
@@ -176,14 +194,16 @@ Each month entry carries per-type weights (`rain`, `thunder`, `snow`, `hail`, `s
 `partlyCloudy`, `cloudy`). The design goal: **a type's weight share equals its share of
 time** — e.g. 40% rain weight ⇒ raining ~40% of that month. `WeatherProfileSystem:rebuildWeatherWeights`
 rebuilds the engine's `weightedWeatherObjects` pool each period from these weights. Getting
-weight→time fidelity required three engine-level fixes (all in `WeatherProfileSystem.lua`):
+weight→time fidelity required four engine-level fixes (all in `WeatherProfileSystem.lua`):
 
-- **Equal spell durations.** The engine runs each scheduled weather object for a random
-  `minHours..maxHours` *specific to that object*; base-game sun spells are much longer than
-  rain spells, so weighting the pool by raw weight made long-spell types dominate the hours.
-  We normalize EVERY variation to `SPELL_MIN_HOURS`..`SPELL_MAX_HOURS` (2–5h). With equal
-  durations the duration term cancels and hours-share == pool-share == weight-share. Pool
-  copies are therefore just the raw weight (no duration correction).
+- **Spell durations set by us, and divided out of the weights.** The engine runs each scheduled object
+  for a random `minHours..maxHours` specific to that object, which skews hours away from the weights.
+  We set every variation ourselves: long dry spells (`getSpellHoursForMonth`) and short showers for
+  rain/snow/hail (`getShowerHoursForMonth`), then divide pool copies by average duration so
+  hours-share == weight-share. Showers must stay short: with one shared 6-15h length, 12% rain left
+  nearly half of summer months with no rain at all.
+- **Months don't open with sun.** `Weather:rebuild` always starts with `firstWeatherType` (sun);
+  `onPeriodChanged` clears it during the rebuild so the first spell is drawn from the pool.
 - **Missing weather objects injected.** The base map only authors RAIN/HAIL objects for some
   seasons (engine season 4 / winter has no rain object; hail exists only in spring). Weight
   for an absent type would be unschedulable. `injectMissingWeatherObjects` clones real RAIN
@@ -266,6 +286,7 @@ type composition; use the scheduled weather type instead (see `WeatherHistoryCol
 | `msWeatherDebug` | Print active profile/scenario and current month clamp |
 | `msSetScenario <id>` | Force-switch scenario mid-game |
 | `msListScenarios` | List available scenarios for the active profile |
+| `msMoistureLog` | Toggle an hourly weather/moisture CSV line in log.txt |
 | `msIrrigationDebug [farmlandId]` | Print a farmland's boost, grace and pending job, or every irrigated farmland |
 | `msIrrigationDiary [daysAhead]` | Dump free/committed/booked hours per contractor for that day, plus the seed |
 | `msIrrigationBook <farmlandId> <boostPP> <daysAhead>` | Force-book a job, skipping payment and permission |

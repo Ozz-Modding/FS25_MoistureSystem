@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="116">
     <author>Ozz</author>
-    <version>2.0.0.12</version>
+    <version>2.0.0.13</version>
     <iconFilename>icon_MoistureSystem.dds</iconFilename>
     <title>
         <en>Moisture System</en>
@@ -35,6 +35,9 @@ Note: The mod is not compatible with the following mods: NonStopCrop, RealisticW
 Github: https://github.com/sprkem/FS25_MoistureSystem
 
 Changelog:
+
+2.0.0.13:
+- Reworked weather profiles and effects tuning. This improves accuracy of weather actually seen while maintaining realistic crop outcomes per region. Previously profiles tended to feature too much rain.
 
 2.0.0.12:
 - Add a public API to exempt bales from rotting. Used by The Contractor mod.
@@ -146,6 +149,9 @@ Hinweis: Der Mod ist nicht kompatibel mit folgenden Mods: NonStopCrop, Realistic
 
 Änderungsprotokoll:
 
+2.0.0.13:
+- Wetterprofile und die Abstimmung ihrer Auswirkungen überarbeitet. Das tatsächlich im Spiel auftretende Wetter ist dadurch realistischer, während die Ernteergebnisse je Region weiterhin realistisch bleiben. Zuvor gab es in den Profilen tendenziell zu viel Regen.
+
 2.0.0.12:
 - Öffentliche Schnittstelle hinzugefügt, um Ballen vom Verrotten auszunehmen. Wird vom Mod The Contractor verwendet.
 - Behebt, dass die Temperaturen der Wettersteuerung nach dem Laden eines Spielstands oder für beigetretene Multiplayer-Spieler nicht angewendet wurden.
@@ -251,6 +257,9 @@ Github: https://github.com/sprkem/FS25_MoistureSystem
 Remarque : Le mod n'est pas compatible avec les mods suivants : NonStopCrop, RealisticWeather
 
 Journal des modifications :
+
+2.0.0.13 :
+- Refonte des profils météo et du réglage de leurs effets. La météo réellement observée en jeu est plus fidèle, tout en conservant des résultats de culture réalistes pour chaque région. Auparavant, les profils avaient tendance à être trop pluvieux.
 
 2.0.0.12 :
 - Ajout d'une API publique permettant d'exempter des balles du pourrissement. Utilisée par le mod The Contractor.
